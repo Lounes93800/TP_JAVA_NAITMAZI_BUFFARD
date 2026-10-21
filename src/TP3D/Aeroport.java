@@ -32,4 +32,13 @@ public class Aeroport {
         return Name + " (" + IATA + "), " + country
                 + " [" + latitude + ", " + longitude + "]";
     }
+    // Distance en km entre cet aéroport et l'aéroport a
+    public double calculDistance(Aeroport a) {
+        double dLat = Math.toRadians(a.latitude - this.latitude);
+        double dLon = Math.toRadians(a.longitude - this.longitude)
+                * Math.cos(Math.toRadians((a.latitude + this.latitude) / 2));
+        return 6371 * Math.sqrt(dLat * dLat + dLon * dLon);
+    }
+
+
 }

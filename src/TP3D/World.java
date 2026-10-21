@@ -47,12 +47,12 @@ public class World {
         return null;
     }
 
-    // Aéroport le plus proche d'un point GPS
-    public Aeroport findNearestAirport(double latitude, double longitude) {
+    // Aéroport le plus proche du point (longitude, latitude)
+    public Aeroport findNearestAirport(double longitude, double latitude) {
         Aeroport nearest = null;
         double min = Double.MAX_VALUE;
         for (Aeroport a : list) {
-            double d = distance(latitude, longitude, a.getLatitude(), a.getLongitude());
+            double d = distance(longitude, latitude, a.getLongitude(), a.getLatitude());
             if (d < min) {
                 min = d;
                 nearest = a;
@@ -61,11 +61,10 @@ public class World {
         return nearest;
     }
 
-    // Norme de proximité donnée dans l'énoncé
-    // lat = Θ (latitude), lon = Φ (longitude)
-    private double distance(double lat1, double lon1, double lat2, double lon2) {
-        double dLat = lat2 - lat1;
-        double dLon = (lon2 - lon1) * Math.cos(Math.toRadians((lat2 + lat1) / 2));
-        return dLat * dLat + dLon * dLon;
+    // Distance en km entre deux points (longitude, latitude)
+    public double distance(double lon1, double lat1, double lon2, double lat2) {
+        Aeroport p1 = new Aeroport("", "", "", lat1, lon1);
+        Aeroport p2 = new Aeroport("", "", "", lat2, lon2);
+        return p1.calculDistance(p2);
     }
 }
