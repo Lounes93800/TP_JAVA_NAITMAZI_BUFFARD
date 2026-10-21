@@ -16,10 +16,10 @@ public class World {
                 String[] t = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
                 if (t.length < 12) continue;
 
-                String iata = t[9].trim();
-                // un vrai code IATA = exactement 3 lettres majuscules
-                if (!iata.matches("[A-Z]{3}")) continue;
+                // on ne garde que les grands aéroports
+                if (!t[1].equals("large_airport")) continue;
 
+                String iata = t[9].trim();
                 String name = t[2].replace("\"", "");
                 String country = t[5];
                 String[] coord = t[11].replace("\"", "").split(",");
@@ -35,5 +35,37 @@ public class World {
 
     public ArrayList<Aeroport> getList() {
         return list;
+    }
+
+    // Recherche par code IATA exact
+    public Aeroport findByCode(String code) {
+        for (Aeroport a : list) {
+            if (a.getIATA().equals(code)) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    // Aéroport le plus proche d'un point GPS
+    public Aeroport findNearestAirport(double latitude, double longitude) {
+        Aeroport nearest = null;
+        double min = Double.MAX_VALUE;
+        for (Aeroport a : list) {
+            double d = distance(latitude, longitude, a.getLatitude(), a.getLongitude());
+            if (d < min) {
+                min = d;
+                nearest = a;
+            }
+        }
+        return nearest;
+    }
+
+    // Norme de proximité donnée dans l'énoncé
+    // lat = Θ (latitude), lon = Φ (longitude)
+    private double distance(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = lat2 - lat1;
+        double dLon = (lon2 - lon1) * Math.cos(Math.toRadians((lat2 + lat1) / 2));
+        return dLat * dLat + dLon * dLon;
     }
 }
