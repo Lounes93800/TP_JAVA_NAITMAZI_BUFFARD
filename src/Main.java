@@ -1,8 +1,10 @@
 import TP3D.Aeroport;
+import TP3D.World;
 
 public class Main {
     public static void main(String[] args) {
-        Aeroport cdg = new Aeroport("CDG", "Charles de Gaulle", "France", 49.0097, 2.5479);
-        System.out.println(cdg);
+        World w = new World("airport-codes_no_comma.csv");
+        System.out.println(w.getList().size() + " aéroports chargés");
+        System.out.println(w.getList().get(0));
     }
 }
