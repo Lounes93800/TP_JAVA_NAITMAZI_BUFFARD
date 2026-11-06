@@ -4,16 +4,20 @@ import java.io.File;
 import javafx.animation.AnimationTimer;
 import javafx.scene.Group;
 import javafx.scene.image.Image;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.Sphere;
 import javafx.scene.transform.Rotate;
 
 public class Earth extends Group {
+    private static final double R = 300;            // rayon de la Terre
+    private static final double LAT_OFFSET = 13;    // correction empirique de la latitude (degrés)
+
     private Sphere sph;
     private Rotate ry;
 
     public Earth() {
-        sph = new Sphere(300);
+        sph = new Sphere(R);
 
         PhongMaterial earthMaterial = new PhongMaterial();
         earthMaterial.setDiffuseMap(new Image(new File("Earth.png").toURI().toString()));
@@ -21,18 +25,38 @@ public class Earth extends Group {
 
         this.getChildren().add(sph);
 
-        // Rotation autour de l'axe Y (centre : 0,0,0)
+        // Rotation autour de l'axe Y : un tour en 15 secondes
         ry = new Rotate();
         ry.setAxis(Rotate.Y_AXIS);
         this.getTransforms().add(ry);
 
-        // Animation : un tour en 15 secondes
         AnimationTimer animationTimer = new AnimationTimer() {
             @Override
             public void handle(long time) {
-                ry.setAngle(-time * 360.0 / 60_000_000_000.0);
+                ry.setAngle(-time * 360.0 / 15_000_000_000.0);
             }
         };
         animationTimer.start();
+    }
+
+    // Petite sphère (rayon 2) placée sur l'aéroport a
+    public Sphere createSphere(Aeroport a, Color color) {
+        double theta = Math.toRadians(a.getLatitude() - LAT_OFFSET);
+        double phi = Math.toRadians(a.getLongitude());
+
+        Sphere s = new Sphere(2);
+        s.setTranslateX(R * Math.cos(theta) * Math.sin(phi));
+        s.setTranslateY(-R * Math.sin(theta));
+        s.setTranslateZ(-R * Math.cos(theta) * Math.cos(phi));
+
+        PhongMaterial m = new PhongMaterial();
+        m.setDiffuseColor(color);
+        s.setMaterial(m);
+        return s;
+    }
+
+    // Affiche une boule rouge sur l'aéroport a
+    public void displayRedSphere(Aeroport a) {
+        this.getChildren().add(createSphere(a, Color.RED));
     }
 }
