@@ -28,3 +28,6 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Clé API (ne pas publier) ###
+apikey.txt

@@ -1,6 +1,7 @@
 package TP3D;
 
 import java.io.File;
+import java.util.ArrayList;
 import javafx.animation.AnimationTimer;
 import javafx.scene.Group;
 import javafx.scene.image.Image;
@@ -15,6 +16,7 @@ public class Earth extends Group {
 
     private Sphere sph;
     private Rotate ry;
+    private ArrayList<Sphere> yellowSphere = new ArrayList<>();   // boules jaunes affichées
 
     public Earth() {
         sph = new Sphere(R);
@@ -59,5 +61,18 @@ public class Earth extends Group {
     // Affiche une boule rouge sur l'aéroport a
     public void displayRedSphere(Aeroport a) {
         this.getChildren().add(createSphere(a, Color.RED));
+    }
+
+    // Affiche une boule jaune sur l'aéroport a (aéroport d'origine d'un vol)
+    public void displayYellowSphere(Aeroport a) {
+        Sphere s = createSphere(a, Color.YELLOW);
+        yellowSphere.add(s);
+        this.getChildren().add(s);
+    }
+
+    // Efface toutes les boules jaunes
+    public void clearYellowSpheres() {
+        this.getChildren().removeAll(yellowSphere);
+        yellowSphere.clear();
     }
 }

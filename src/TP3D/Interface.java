@@ -1,5 +1,12 @@
 package TP3D;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
 import javafx.application.Application;
 import javafx.geometry.Point2D;
 import javafx.scene.PerspectiveCamera;
@@ -12,8 +19,13 @@ import javafx.stage.Stage;
 
 public class Interface extends Application {
 
+    // true : interroge l'API en ligne (1 requête par clic droit, quota limité)
+    // false : lit test.txt, pour développer sans consommer le quota
+    private static final boolean LIVE = false;
+
     private double mousePosX;
     private double mousePosY;
+    private final HttpClient client = HttpClient.newHttpClient();
 
     @Override
     public void start(Stage primaryStage) throws Exception {
@@ -23,7 +35,7 @@ public class Interface extends Application {
         primaryStage.setTitle("Hello world");
         Earth root = new Earth();
         Pane pane = new Pane(root);
-        pane.setPickOnBounds(false);
+        pane.setPickOnBounds(false);   // le Pane ne capte plus les clics : ils vont à la sphère
         Scene theScene = new Scene(pane, 600, 400, true);
 
         // Caméra
@@ -58,6 +70,9 @@ public class Interface extends Application {
                         Aeroport nearest = w.findNearestAirport(longitude, latitude);
                         System.out.println("Aéroport le plus proche : " + nearest);
                         root.displayRedSphere(nearest);
+
+                        // Vols vers cet aéroport : aéroports de départ en jaune
+                        displayDepartures(root, w, nearest);
                     }
                 }
             }
@@ -72,6 +87,42 @@ public class Interface extends Application {
 
         primaryStage.setScene(theScene);
         primaryStage.show();
+    }
+
+    // Récupère (en ligne ou dans test.txt) le JSON des vols à destination de l'aéroport
+    private String fetchFlights(String iata) throws Exception {
+        if (!LIVE) {
+            return Files.readString(Path.of("test.txt"));
+        }
+        String key = Files.readString(Path.of("apikey.txt")).trim();
+        String url = "http://api.aviationstack.com/v1/flights?access_key=" + key + "&arr_iata=" + iata;
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        return response.body();
+    }
+
+    // Affiche en jaune les aéroports de départ des vols à destination de arrival
+    private void displayDepartures(Earth earth, World w, Aeroport arrival) {
+        String iata = arrival.getIATA();
+        if (iata == null || iata.isEmpty()) {
+            return;   // certains grands aéroports n'ont pas de code IATA dans le fichier
+        }
+        try {
+            String json = fetchFlights(iata);
+            JsonFlightFillerOracle filler = new JsonFlightFillerOracle(json, w);
+            System.out.println(filler.getList().size() + " vols vers " + iata);
+
+            earth.clearYellowSpheres();   // efface les boules jaunes du clic précédent
+            HashSet<String> seen = new HashSet<>();
+            for (Flight f : filler.getList()) {
+                Aeroport dep = f.getDeparture();
+                if (dep != null && seen.add(dep.getIATA())) {   // une seule boule par aéroport
+                    earth.displayYellowSphere(dep);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public static void main(String[] args) {

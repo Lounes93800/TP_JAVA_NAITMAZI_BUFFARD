@@ -10,6 +10,7 @@ import javax.json.Json;
 import javax.json.JsonArray;
 import javax.json.JsonObject;
 import javax.json.JsonReader;
+import javax.json.JsonValue;
 
 public class JsonFlightFillerOracle {
     private ArrayList<Flight> list = new ArrayList<>();
@@ -22,28 +23,26 @@ public class JsonFlightFillerOracle {
             JsonArray results = obj.getJsonArray("data");
             for (JsonObject result : results.getValuesAs(JsonObject.class)) {
                 try {
-                    JsonObject dep = result.getJsonObject("departure");
-                    JsonObject arr = result.getJsonObject("arrival");
-                    JsonObject airline = result.getJsonObject("airline");
-                    JsonObject flight = result.getJsonObject("flight");
+                    JsonObject dep = object(result, "departure");
+                    JsonObject arr = object(result, "arrival");
+                    JsonObject airline = object(result, "airline");
+                    JsonObject flight = object(result, "flight");
 
                     // Les aéroports sont cherchés dans World par leur code IATA
-                    Aeroport departure = w.findByCode(dep.getString("iata"));
-                    Aeroport arrival = w.findByCode(arr.getString("iata"));
-                    if (departure == null || arrival == null) {
-                        continue;   // aéroport absent de World (pas un large_airport) : vol ignoré
-                    }
+                    // (null si l'aéroport n'est pas un large_airport)
+                    Aeroport departure = w.findByCode(text(dep, "iata"));
+                    Aeroport arrival = w.findByCode(text(arr, "iata"));
 
-                    // "2021-11-29T07:30:00+00:00" -> date et heure
-                    LocalDateTime departureTime =
-                            OffsetDateTime.parse(dep.getString("scheduled")).toLocalDateTime();
-                    LocalDateTime arrivalTime =
-                            OffsetDateTime.parse(arr.getString("scheduled")).toLocalDateTime();
+                    LocalDateTime departureTime = dateTime(text(dep, "scheduled"));
+                    LocalDateTime arrivalTime = dateTime(text(arr, "scheduled"));
+
+                    String number = text(flight, "number");
+                    int n = (number != null && number.matches("\\d+")) ? Integer.parseInt(number) : 0;
 
                     list.add(new Flight(
-                            airline.getString("iata"),
-                            airline.getString("name"),
-                            Integer.parseInt(flight.getString("number")),
+                            text(airline, "iata"),
+                            text(airline, "name"),
+                            n,
                             departure, departureTime,
                             arrival, arrivalTime));
                 } catch (Exception e) {
@@ -53,6 +52,24 @@ public class JsonFlightFillerOracle {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    // Sous-objet JSON, ou null s'il est absent ou vide ("null" dans le JSON)
+    private static JsonObject object(JsonObject o, String key) {
+        if (o == null) return null;
+        JsonValue v = o.get(key);
+        return (v instanceof JsonObject) ? (JsonObject) v : null;
+    }
+
+    // Texte d'un champ, ou null s'il est absent ou vide ("null" dans le JSON)
+    private static String text(JsonObject o, String key) {
+        if (o == null) return null;
+        return o.getString(key, null);
+    }
+
+    // "2026-12-02T15:15:00+00:00" -> date et heure, ou null si absent
+    private static LocalDateTime dateTime(String s) {
+        return (s == null) ? null : OffsetDateTime.parse(s).toLocalDateTime();
     }
 
     public ArrayList<Flight> getList() {
