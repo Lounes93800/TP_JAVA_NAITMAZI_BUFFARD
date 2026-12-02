@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Point2D;
 import javafx.scene.PerspectiveCamera;
 import javafx.scene.Scene;
@@ -21,11 +22,12 @@ public class Interface extends Application {
 
     // true : interroge l'API en ligne (1 requête par clic droit, quota limité)
     // false : lit test.txt, pour développer sans consommer le quota
-    private static final boolean LIVE = true;
+    private static final boolean LIVE = false;
 
     private double mousePosX;
     private double mousePosY;
     private final HttpClient client = HttpClient.newHttpClient();
+    private int requestCount = 0;   // numéro de la dernière requête lancée
 
     @Override
     public void start(Stage primaryStage) throws Exception {
@@ -101,28 +103,45 @@ public class Interface extends Application {
         return response.body();
     }
 
-    // Affiche en jaune les aéroports de départ des vols à destination de arrival
+    // Affiche en jaune les aéroports de départ des vols à destination de arrival.
+    // La partie lente (réseau) tourne dans un autre fil pour ne pas figer l'animation.
     private void displayDepartures(Earth earth, World w, Aeroport arrival) {
         String iata = arrival.getIATA();
         if (iata == null || iata.isEmpty()) {
             return;   // certains grands aéroports n'ont pas de code IATA dans le fichier
         }
-        try {
-            String json = fetchFlights(iata);
-            JsonFlightFillerOracle filler = new JsonFlightFillerOracle(json, w);
-            System.out.println(filler.getList().size() + " vols vers " + iata);
 
-            earth.clearYellowSpheres();   // efface les boules jaunes du clic précédent
-            HashSet<String> seen = new HashSet<>();
-            for (Flight f : filler.getList()) {
-                Aeroport dep = f.getDeparture();
-                if (dep != null && seen.add(dep.getIATA())) {   // une seule boule par aéroport
-                    earth.displayYellowSphere(dep);
-                }
+        final int id = ++requestCount;   // numéro de cette requête (on est dans le fil JavaFX)
+
+        // Tâche exécutée à part : requête réseau et lecture du JSON
+        Runnable task = () -> {
+            try {
+                String json = fetchFlights(iata);
+                JsonFlightFillerOracle filler = new JsonFlightFillerOracle(json, w);
+                System.out.println(filler.getList().size() + " vols vers " + iata);
+
+                // L'affichage ne se modifie que depuis le fil JavaFX
+                Platform.runLater(() -> {
+                    if (id != requestCount) {
+                        return;   // un clic plus récent a été fait : on ignore cette réponse
+                    }
+                    earth.clearYellowSpheres();   // efface les boules jaunes précédentes
+                    HashSet<String> seen = new HashSet<>();
+                    for (Flight f : filler.getList()) {
+                        Aeroport dep = f.getDeparture();
+                        if (dep != null && seen.add(dep.getIATA())) {   // une boule par aéroport
+                            earth.displayYellowSphere(dep);
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                e.printStackTrace();
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        };
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);   // ne retient pas le programme à la fermeture de la fenêtre
+        thread.start();
     }
 
     public static void main(String[] args) {
