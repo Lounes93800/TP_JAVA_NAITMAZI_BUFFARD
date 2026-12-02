@@ -10,8 +10,8 @@ import javafx.scene.shape.Sphere;
 import javafx.scene.transform.Rotate;
 
 public class Earth extends Group {
-    private static final double R = 300;            // rayon de la Terre
-    private static final double LAT_OFFSET = 13;    // correction empirique de la latitude (degrés)
+    private static final double R = 300;               // rayon de la Terre
+    private static final double SECONDS_PER_TURN = 15; // durée d'un tour
 
     private Sphere sph;
     private Rotate ry;
@@ -25,7 +25,7 @@ public class Earth extends Group {
 
         this.getChildren().add(sph);
 
-        // Rotation autour de l'axe Y : un tour en 15 secondes
+        // Rotation autour de l'axe Y
         ry = new Rotate();
         ry.setAxis(Rotate.Y_AXIS);
         this.getTransforms().add(ry);
@@ -33,7 +33,7 @@ public class Earth extends Group {
         AnimationTimer animationTimer = new AnimationTimer() {
             @Override
             public void handle(long time) {
-                ry.setAngle(-time * 360.0 / 15_000_000_000.0);
+                ry.setAngle(-time * 360.0 / (SECONDS_PER_TURN * 1_000_000_000.0));
             }
         };
         animationTimer.start();
@@ -41,7 +41,8 @@ public class Earth extends Group {
 
     // Petite sphère (rayon 2) placée sur l'aéroport a
     public Sphere createSphere(Aeroport a, Color color) {
-        double theta = Math.toRadians(a.getLatitude() - LAT_OFFSET);
+        // Correction de latitude : la texture de la sphère JavaFX est linéaire en sin(latitude)
+        double theta = Math.asin(a.getLatitude() / 90.0);
         double phi = Math.toRadians(a.getLongitude());
 
         Sphere s = new Sphere(2);
