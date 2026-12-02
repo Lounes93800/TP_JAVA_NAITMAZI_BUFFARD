@@ -1,17 +1,13 @@
-import TP3D.Aeroport;
+import TP3D.Flight;
 import TP3D.World;
+import java.time.LocalDateTime;
 
 public class Main {
     public static void main(String[] args) {
-        World w = new World("./airport-codes_no_comma.csv");
-        System.out.println("Found " + w.getList().size() + " airports.");
-        Aeroport paris = w.findNearestAirport(2.316, 48.866);
-        Aeroport cdg = w.findByCode("LXR");
-        double distance = w.distance(2.316, 48.866, paris.getLongitude(), paris.getLatitude());
-        System.out.println(paris);
-        System.out.printf("%.1f km%n", distance);
-        double distanceCDG = w.distance(2.316, 48.866, cdg.getLongitude(), cdg.getLatitude());
-        System.out.println(cdg);
-        System.out.printf("%.1f km%n", distanceCDG);
+        World w = new World("airport-codes_no_comma.csv");
+        Flight f = new Flight("AF", "Air France", 1234,
+                w.findByCode("CDG"), LocalDateTime.of(2026, 12, 2, 8, 0),
+                w.findByCode("JFK"), LocalDateTime.of(2026, 12, 2, 15, 30));
+        System.out.println(f);
     }
 }

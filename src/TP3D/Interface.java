@@ -23,7 +23,7 @@ public class Interface extends Application {
         primaryStage.setTitle("Hello world");
         Earth root = new Earth();
         Pane pane = new Pane(root);
-        pane.setPickOnBounds(false);   // le Pane ne capte plus les clics : ils vont à la sphère
+        pane.setPickOnBounds(false);
         Scene theScene = new Scene(pane, 600, 400, true);
 
         // Caméra
