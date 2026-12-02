@@ -21,7 +21,7 @@ public class Interface extends Application {
 
     // true : interroge l'API en ligne (1 requête par clic droit, quota limité)
     // false : lit test.txt, pour développer sans consommer le quota
-    private static final boolean LIVE = false;
+    private static final boolean LIVE = true;
 
     private double mousePosX;
     private double mousePosY;
