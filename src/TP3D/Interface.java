@@ -6,6 +6,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -16,14 +17,17 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
+import javafx.scene.transform.Translate;
 import javafx.stage.Stage;
 
 public class Interface extends Application {
 
     // true : interroge l'API en ligne (1 requête par clic droit, quota limité)
     // false : lit test.txt, pour développer sans consommer le quota
-    private static final boolean LIVE = false;
+    private static final boolean LIVE = true;
 
+    ArrayList<Flight> listOfFlight = new ArrayList<>();   // vols de la dernière requête
+    Translate tz = new Translate(0, 0, 0);                // translation supplémentaire de la caméra sur Z (zoom)
     private double mousePosX;
     private double mousePosY;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -40,15 +44,16 @@ public class Interface extends Application {
         pane.setPickOnBounds(false);   // le Pane ne capte plus les clics : ils vont à la sphère
         Scene theScene = new Scene(pane, 600, 400, true);
 
-        // Caméra
+        // Caméra (listing 5 du sujet) ; tz est ajoutée à ses transformations pour le zoom
         PerspectiveCamera camera = new PerspectiveCamera(true);
         camera.setTranslateZ(-1000);
+        camera.getTransforms().add(tz);
         camera.setNearClip(0.1);
         camera.setFarClip(2000.0);
         camera.setFieldOfView(35);
         theScene.setCamera(camera);
 
-        // Clics de souris
+        // Souris
         theScene.addEventHandler(MouseEvent.ANY, event -> {
             if (event.getEventType() == MouseEvent.MOUSE_PRESSED) {
                 mousePosX = event.getSceneX();
@@ -58,13 +63,22 @@ public class Interface extends Application {
                 }
             }
 
+            // Zoom : on glisse avec le bouton gauche enfoncé (vers le haut = on s'approche)
+            if (event.getEventType() == MouseEvent.MOUSE_DRAGGED && event.isPrimaryButtonDown()) {
+                double z = tz.getZ() - (event.getSceneY() - mousePosY);
+                tz.setZ(Math.max(-800, Math.min(600, z)));   // caméra entre -1800 et -400 : ni trop près, ni trop loin
+                mousePosX = event.getSceneX();
+                mousePosY = event.getSceneY();
+            }
+
             // Clic droit : aéroport le plus proche du point cliqué
             if (event.getEventType() == MouseEvent.MOUSE_PRESSED
                     && event.isSecondaryButtonDown()) {
                 PickResult pickResult = event.getPickResult();
-                if (pickResult.getIntersectedNode() != null) {
+                // On ne garde que les clics sur la Terre (pas sur une petite boule)
+                if (pickResult.getIntersectedNode() == root.getEarth()) {
                     Point2D uv = pickResult.getIntersectedTexCoord();
-                    if (uv != null) {   // null si le clic est à côté du globe
+                    if (uv != null) {
                         double latitude = 180 * (0.5 - uv.getY());
                         double longitude = 360 * (uv.getX() - 0.5);
                         System.out.printf("Latitude : %.2f, Longitude : %.2f%n", latitude, longitude);
@@ -80,11 +94,10 @@ public class Interface extends Application {
             }
         });
 
-        // Zoom à la molette
+        // En plus du glisser demandé par le sujet : zoom à la molette
         theScene.addEventHandler(ScrollEvent.SCROLL, event -> {
-            double z = camera.getTranslateZ() + event.getDeltaY();
-            z = Math.max(-1800, Math.min(-400, z));   // ni trop près, ni trop loin
-            camera.setTranslateZ(z);
+            double z = tz.getZ() + event.getDeltaY();
+            tz.setZ(Math.max(-800, Math.min(600, z)));
         });
 
         primaryStage.setScene(theScene);
@@ -103,21 +116,26 @@ public class Interface extends Application {
         return response.body();
     }
 
-    // Affiche en jaune les aéroports de départ des vols à destination de arrival.
-    // La partie lente (réseau) tourne dans un autre fil pour ne pas figer l'animation.
-    private void displayDepartures(Earth earth, World w, Aeroport arrival) {
-        String iata = arrival.getIATA();
-        if (iata == null || iata.isEmpty()) {
-            return;   // certains grands aéroports n'ont pas de code IATA dans le fichier
+    // Tâche exécutée dans un fil à part : requête réseau et lecture du JSON.
+    // Elle ne touche à l'affichage que par Platform.runLater (fil JavaFX).
+    private class FlightRequest implements Runnable {
+        private final Earth earth;
+        private final World world;
+        private final String iata;
+        private final int id;   // numéro de la requête
+
+        FlightRequest(Earth earth, World world, String iata, int id) {
+            this.earth = earth;
+            this.world = world;
+            this.iata = iata;
+            this.id = id;
         }
 
-        final int id = ++requestCount;   // numéro de cette requête (on est dans le fil JavaFX)
-
-        // Tâche exécutée à part : requête réseau et lecture du JSON
-        Runnable task = () -> {
+        @Override
+        public void run() {
             try {
                 String json = fetchFlights(iata);
-                JsonFlightFillerOracle filler = new JsonFlightFillerOracle(json, w);
+                JsonFlightFillerOracle filler = new JsonFlightFillerOracle(json, world);
                 System.out.println(filler.getList().size() + " vols vers " + iata);
 
                 // L'affichage ne se modifie que depuis le fil JavaFX
@@ -125,9 +143,10 @@ public class Interface extends Application {
                     if (id != requestCount) {
                         return;   // un clic plus récent a été fait : on ignore cette réponse
                     }
+                    listOfFlight = filler.getList();
                     earth.clearYellowSpheres();   // efface les boules jaunes précédentes
                     HashSet<String> seen = new HashSet<>();
-                    for (Flight f : filler.getList()) {
+                    for (Flight f : listOfFlight) {
                         Aeroport dep = f.getDeparture();
                         if (dep != null && seen.add(dep.getIATA())) {   // une boule par aéroport
                             earth.displayYellowSphere(dep);
@@ -137,9 +156,19 @@ public class Interface extends Application {
             } catch (Exception e) {
                 e.printStackTrace();
             }
-        };
+        }
+    }
 
-        Thread thread = new Thread(task);
+    // Affiche en jaune les aéroports de départ des vols à destination de arrival
+    private void displayDepartures(Earth earth, World w, Aeroport arrival) {
+        String iata = arrival.getIATA();
+        if (iata == null || iata.isEmpty()) {
+            return;   // certains grands aéroports n'ont pas de code IATA dans le fichier
+        }
+
+        int id = ++requestCount;   // numéro de cette requête (on est dans le fil JavaFX)
+
+        Thread thread = new Thread(new FlightRequest(earth, w, iata, id));
         thread.setDaemon(true);   // ne retient pas le programme à la fermeture de la fenêtre
         thread.start();
     }

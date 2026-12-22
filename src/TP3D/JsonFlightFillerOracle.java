@@ -2,6 +2,8 @@ package TP3D;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -21,6 +23,13 @@ public class JsonFlightFillerOracle {
             JsonReader rdr = Json.createReader(is);
             JsonObject obj = rdr.readObject();
             JsonArray results = obj.getJsonArray("data");
+            if (results == null) {
+                // Pas de "data" : l'API a renvoyé une erreur (quota dépassé, clé invalide...)
+                JsonObject error = object(obj, "error");
+                System.out.println("Erreur de l'API : " + text(error, "code")
+                        + " - " + text(error, "message"));
+                return;
+            }
             for (JsonObject result : results.getValuesAs(JsonObject.class)) {
                 try {
                     JsonObject dep = object(result, "departure");
@@ -80,6 +89,19 @@ public class JsonFlightFillerOracle {
     public void displayFlight() {
         for (Flight f : list) {
             System.out.println(f);
+        }
+    }
+
+    // Test avec le fichier à plat test.txt (listing 10 du sujet)
+    public static void main(String[] args) {
+        try {
+            World w = new World("airport-codes_no_comma.csv");
+            String test = Files.readString(Path.of("test.txt"));
+            JsonFlightFillerOracle jSonFlightFiller = new JsonFlightFillerOracle(test, w);
+            System.out.println(jSonFlightFiller.getList().size() + " vols lus");
+            jSonFlightFiller.displayFlight();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 }

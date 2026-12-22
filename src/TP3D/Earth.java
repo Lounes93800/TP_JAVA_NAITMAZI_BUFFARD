@@ -70,6 +70,11 @@ public class Earth extends Group {
         this.getChildren().add(s);
     }
 
+    // Renvoie la sphère qui représente la Terre (sans les boules des aéroports)
+    public Sphere getEarth() {
+        return sph;
+    }
+
     // Efface toutes les boules jaunes
     public void clearYellowSpheres() {
         this.getChildren().removeAll(yellowSphere);

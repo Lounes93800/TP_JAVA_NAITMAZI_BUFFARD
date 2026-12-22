@@ -62,9 +62,23 @@ public class World {
     }
 
     // Distance en km entre deux points (longitude, latitude)
-    public double distance(double lon1, double lat1, double lon2, double lat2) {
+    private double distance(double lon1, double lat1, double lon2, double lat2) {
         Aeroport p1 = new Aeroport("", "", "", lat1, lon1);
         Aeroport p2 = new Aeroport("", "", "", lat2, lon2);
         return p1.calculDistance(p2);
+    }
+
+    // Test de la classe World (listing 3 du sujet)
+    public static void main(String[] args) {
+        World w = new World("airport-codes_no_comma.csv");
+        System.out.println("Found " + w.getList().size() + " airports.");
+        Aeroport paris = w.findNearestAirport(2.316, 48.866);
+        Aeroport cdg = w.findByCode("CDG");
+        double distance = w.distance(2.316, 48.866, paris.getLongitude(), paris.getLatitude());
+        System.out.println(paris);
+        System.out.println(distance);
+        double distanceCDG = w.distance(2.316, 48.866, cdg.getLongitude(), cdg.getLatitude());
+        System.out.println(cdg);
+        System.out.println(distanceCDG);
     }
 }
